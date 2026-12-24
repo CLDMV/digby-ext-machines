@@ -77,6 +77,8 @@ function joined(devices) {
 			...rows[0],
 			first: rows.map((row) => row.first).filter(Boolean).sort()[0] ?? null,
 			addresses: rows.flatMap((row) => row.addresses),
+			// of the rows still there: what a hint may point to
+			current: rows.filter((row) => !row.missing?.since).flatMap((row) => row.addresses),
 			missing: rows.map((row) => row.missing).sort((a, b) => (a?.days ?? 0) - (b?.days ?? 0))[0]
 		});
 	}
@@ -96,10 +98,13 @@ function note(open, entry) {
 
 const safeNames = (device) => [device.from.given, device.from.reported].filter(Boolean);
 const fresh = (machine) => !machine.name.held && !machine.name.since;
+/** Holds nothing it gave itself or was given: what a waiting newcomer stays, even with a typed name. */
+const unnamed = (machine) => !machine.name.held || Boolean(machine.name.custom) || machine.name.wish.step === "typed";
 
 /** Keeps the open questions current and lets a newcomer with a hidden device's name wait. */
 function doubts(all) {
-	// whoever waited when the round began still takes on further hidden namesakes, though it may hold a typed name
+	// a newcomer that waits takes on further hidden namesakes, though it may hold a typed name; one that was
+	// there before waits only for what it was asked about (rule 6)
 	const waited = new Set(all.filter(waits));
 	for (const m of all) {
 		const open = [];
@@ -117,7 +122,7 @@ function doubts(all) {
 	// and whoever starts to wait in this round, or the next round would add what this one left out
 	for (const m of all.filter(waits)) waited.add(m);
 	for (const m of all) {
-		if (m.hidden || (!fresh(m) && !waited.has(m))) continue;
+		if (m.hidden || (!fresh(m) && !(waited.has(m) && unnamed(m)))) continue;
 		const mine = m.devices.flatMap(safeNames);
 		for (const other of all) {
 			if (other === m || !other.hidden) continue;
@@ -198,7 +203,7 @@ export function claim({ machines, devices, refuse = [], limit, now }) {
 	function wanted(m) {
 		const custom = typed(m.name.custom, { limit }).name;
 		if (custom) return { step: "typed", name: custom };
-		if (waits(m) && !m.name.held) return null;
+		if (waits(m) && (!m.name.held || m.name.wish.step === "typed")) return null;
 		const wish = m.name.held ? m.name.wish : null;
 		const given = m.devices.map((d) => {
 			const row = rowFor.get(d);
@@ -240,8 +245,8 @@ export function claim({ machines, devices, refuse = [], limit, now }) {
 	const hinted = (l, o) => {
 		const lan = rowFor.get(l);
 		const overlay = rowFor.get(o);
-		if (!lan || !overlay || lan.missing?.since) return false;
-		const have = lan.addresses.map((address) => address.value.toLowerCase());
+		if (!lan || !overlay) return false;
+		const have = lan.current.map((address) => address.value.toLowerCase());
 		return (overlay.hints?.addresses ?? []).some((address) => have.includes(address.toLowerCase()));
 	};
 
@@ -336,7 +341,9 @@ export function claim({ machines, devices, refuse = [], limit, now }) {
 	for (const m of without) {
 		const base = numbered(m).name;
 		let name;
-		for (let n = 2; !name || blocked.has(name) || refused(name, refuse); n++) {
+		// a typed `ns` is allowed and every `ns-2` is not: what is numbered from a refused name can't be held to it
+		const barred = (candidate) => refused(candidate, refuse) && !refused(base, refuse);
+		for (let n = 2; !name || blocked.has(name) || barred(name); n++) {
 			const suffix = `-${n}`;
 			name = base.slice(0, limit - suffix.length).replace(/-+$/, "") + suffix;
 		}

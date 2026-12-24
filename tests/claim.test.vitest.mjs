@@ -321,14 +321,21 @@ describe("device names: who gets which", () => {
 		expect(rows(answered.machines, "c-2", devices)).toEqual([]);
 		expect(asked(answered)).toEqual([["hidden", "c-2", "c-3"]]);
 
-		// a named one that only now starts to wait takes on every hidden namesake in that same round
+		// the typed name taken out again: it waits, so it has none
+		const untyped = round(devices, type(answered.machines, "c-2", null));
+		expect(held(untyped.machines, "c-2")).toBeNull();
+
+		// one that starts to wait in this round is settled at once: a typed one takes on every hidden namesake,
+		// one that was there before only what it was asked about
 		const trio = [1, 2, 3].map((n) => phone(`c-${n}`, made(n), `10.0.10.3${n}`, "n1", "iPhone"));
 		let { machines } = round(trio.slice(0, 1));
 		({ machines } = round(trio.slice(0, 2), machines));
 		({ machines } = round(trio, machines));
 		({ machines } = round(trio, hide(machines, "c-3")));
-		({ machines } = round(trio, hide(machines, "c-1")));
-		expect(of(machines, "c-2").same.open.map((entry) => [entry.id, entry.because])).toEqual([
+		const open = (list) => of(list, "c-2").same.open.map((entry) => [entry.id, entry.because]);
+		expect(open(round(trio, hide(machines, "c-1")).machines)).toEqual([["c-1", "hidden"]]);
+		({ machines } = round(trio, type(machines, "c-2", "mine")));
+		expect(open(round(trio, hide(machines, "c-1")).machines)).toEqual([
 			["c-1", "hidden"],
 			["c-3", "hidden"]
 		]);
@@ -357,6 +364,12 @@ describe("device names: who gets which", () => {
 		const away = { ...laptop, missing: { since: NOW, days: 2 } };
 		const second = round([away, hinting], round([laptop]).machines);
 		expect(second.machines).toHaveLength(2);
+
+		// two rows of one MAC, one of them missing: its last address isn't one the device has now
+		const stale = lan("c-2", { mac: mac(1), reported: "laptop", ip: "10.0.10.40", missing: { since: NOW, days: 2 } });
+		const at = (address) => ({ ...node, hints: { addresses: [address] } });
+		expect(round([laptop, stale, at("10.0.10.40")]).machines).toHaveLength(2);
+		expect(round([laptop, stale, at("10.0.10.31")]).machines).toHaveLength(1);
 	});
 
 	it("row 37: a hint joins two untouched machines; typed names on both only ask", () => {
@@ -474,6 +487,13 @@ describe("device names: who gets which", () => {
 		expect(held(lost.machines, "c-6")).toBe("attic");
 		expect(held(lost.machines, "c-4")).toBe("attic-2");
 		expect(reasons(lost, "c-4")).toEqual(["name-taken"]);
+
+		// the same with a typed `ns`: every number of it is refused to a device, and it still gets one
+		const more = [7, 8, 9].map((n) => lan(`c-${n}`, { mac: mac(n), reported: `room-${n}x` }));
+		let other = round(more).machines;
+		other = round(more, type(type(other, "c-7", "ns"), "c-8", "porch")).machines;
+		const aliased = edit(type(other, "c-7", "porch"), "c-9", (machine) => (machine.aliases = ["ns"]));
+		expect(held(round(more, aliased, { now: later(1) }).machines, "c-7")).toBe("ns-2");
 	});
 
 	it("row 44: a typed name and an alias stay through every change of the device", () => {
