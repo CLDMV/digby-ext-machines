@@ -310,6 +310,16 @@ describe("device names: who gets which", () => {
 		const fourth = round(renamed, type(third.machines, "c-2", "mine"));
 		expect(rows(fourth.machines, "c-2", renamed)).toEqual([]);
 		expect(view(fourth.machines, "c-2", renamed).why).toEqual([{ code: "same-open" }]);
+
+		// a second namesake is hidden while the waiting one holds a typed name: a no for the first one isn't enough
+		const other = phone("c-3", mac(3), "10.0.10.33");
+		const devices = [old, other, next];
+		const arrived = waitsFor(hide(round([old, other]).machines, "c-1"), devices, "c-2");
+		const typed = round(devices, type(arrived.machines, "c-2", "kitchen"));
+		const twice = round(devices, hide(typed.machines, "c-3"));
+		const answered = round(devices, answerNo(twice.machines, "c-2", "c-1"));
+		expect(rows(answered.machines, "c-2", devices)).toEqual([]);
+		expect(asked(answered)).toEqual([["hidden", "c-2", "c-3"]]);
 	});
 
 	it("row 35: a private ask, then the other one is hidden: the rows go and the name stays", () => {
@@ -354,6 +364,13 @@ describe("device names: who gets which", () => {
 		const free = lan("c-5", { mac: mac(5), reported: "laptop-2" });
 		expect(held(round([laptop, hinting, free], joined.machines).machines, "c-5")).toBe("laptop-2");
 
+		// a given name that arrives with the hint: what is held was still only reported
+		const renamed = { ...hinting, name: { given: "roam", reported: "laptop" } };
+		const given = round([laptop, renamed], first.machines);
+		expect(given.machines).toHaveLength(1);
+		expect(given.machines[0].id).toBe(keeps);
+		expect(given.machines[0].name.held).toBe("roam");
+
 		const typedBoth = type(type(first.machines, "c-1", "desk"), "o-1", "roam");
 		const asking = round([laptop, hinting], typedBoth);
 		expect(asking.machines).toHaveLength(2);
@@ -392,7 +409,7 @@ describe("device names: who gets which", () => {
 
 		const den = lan("c-3", { mac: mac(3), given: "den", reported: "esp" });
 		const printer = lan("c-4", { mac: mac(4), reported: "printer" });
-		const cam = lan("c-5", { mac: mac(5), reported: "cam" });
+		const cam = lan("c-5", { mac: mac(5), reported: "cam", given: "porch" });
 		const away = lan("c-6", { mac: mac(6), reported: "tv", missing: { since: NOW, days: 3 } });
 		const devices = [den, printer, cam, away];
 		let typedOnes = round(devices).machines;
@@ -401,7 +418,7 @@ describe("device names: who gets which", () => {
 		let cleared = named;
 		for (const id of ["c-3", "c-4", "c-5", "c-6"]) cleared = type(cleared, id, null);
 		const back = round([den, printer, away], cleared).machines;
-		expect(["c-3", "c-4", "c-5", "c-6"].map((id) => held(back, id))).toEqual(["den", "printer", "cam", "tv"]);
+		expect(["c-3", "c-4", "c-5", "c-6"].map((id) => held(back, id))).toEqual(["den", "printer", "porch", "tv"]);
 	});
 
 	it("row 41: an alias is reserved", () => {
@@ -450,6 +467,14 @@ describe("device names: who gets which", () => {
 		}
 		({ machines } = round([lan("c-1", { mac: mac(1), given: "den" })], machines, { now: later(11) }));
 		expect(machines[0].name.since).toBe(later(11));
+
+		// a new device takes over the stored record that goes into it: the same name, so the same time
+		const node = overlay("o-1", { reported: "laptop", ip: "100.64.0.7" });
+		const stored = round([node]).machines;
+		const laptop = lan("c-2", { mac: mac(2), reported: "laptop", ip: "10.0.10.31" });
+		const joined = round([laptop, { ...node, hints: { addresses: ["10.0.10.31"] } }], stored, { now: later(12) });
+		expect(joined.machines).toHaveLength(1);
+		expect(joined.machines[0].name).toMatchObject({ held: "laptop", since: NOW });
 	});
 
 	it("row 46: without a hidden machine every device has a row after one round", () => {
@@ -521,6 +546,11 @@ describe("device names: who gets which", () => {
 		expect(rows(result.machines, "o-2", devices)).toEqual([]);
 		expect(asked(result).filter(([because]) => because === "hidden")).toEqual([["hidden", "o-2", "o-1"]]);
 		expect(rows(result.machines, "c-1", devices)).toHaveLength(1);
+
+		// hidden, it waits for nothing any more: the certain link is made, and both are hidden
+		const gone = round(devices, hide(result.machines, "o-2"));
+		expect(of(gone.machines, "o-2").devices.map((device) => device.id)).toEqual(["c-1", "o-2"]);
+		expect(rows(gone.machines, "c-1", devices)).toEqual([]);
 	});
 
 	it("extra: two rows with one MAC are one device, whatever their order", () => {

@@ -99,6 +99,8 @@ const fresh = (machine) => !machine.name.held && !machine.name.since;
 
 /** Keeps the open questions current and lets a newcomer with a hidden device's name wait. */
 function doubts(all) {
+	// whoever waited when the round began still takes on further hidden namesakes, though it may hold a typed name
+	const waited = new Set(all.filter(waits));
 	for (const m of all) {
 		const open = [];
 		for (const entry of m.same.open) {
@@ -113,7 +115,7 @@ function doubts(all) {
 		m.same.open = open;
 	}
 	for (const m of all) {
-		if (m.hidden || !fresh(m)) continue;
+		if (m.hidden || (!fresh(m) && !waited.has(m))) continue;
 		const mine = m.devices.flatMap(safeNames);
 		for (const other of all) {
 			if (other === m || !other.hidden) continue;
@@ -199,8 +201,8 @@ export function claim({ machines, devices, refuse = [], limit, now }) {
 		const given = m.devices.map((d) => {
 			const row = rowFor.get(d);
 			if (row) return safe(row.name.given, { limit });
-			// a device that isn't reported still has the given name its machine holds
-			return wish?.step === "given" && wish.name === d.from.given ? d.from.given : null;
+			// a device that isn't reported still has the given name its machine holds, or goes back to it from a typed one
+			return wish?.step === "typed" || (wish?.step === "given" && wish.name === d.from.given) ? d.from.given : null;
 		});
 		const name = given.find(usable);
 		if (name) return { step: "given", name };
@@ -228,10 +230,11 @@ export function claim({ machines, devices, refuse = [], limit, now }) {
 		}
 		return out.sort((a, b) => byOrder(a.L, b.L) || byOrder(a.O, b.O) || byId(a.l, b.l) || byId(a.o, b.o));
 	}
-	const untouched = (m) =>
-		!m.hidden && !m.name.custom && m.aliases.length === 0 && (!m.name.held || (wanted(m)?.step ?? "reported") === "reported");
+	/** What it holds, if anything, it holds from a reported name; a given one that is gone counts as one. */
+	const reportedOnly = (m) => !m.name.held || m.name.wish.step === "reported" || (wanted(m)?.step ?? "reported") === "reported";
+	const untouched = (m) => !m.hidden && !m.name.custom && m.aliases.length === 0 && reportedOnly(m);
 	const freeFor = (m, other) =>
-		m.same.open.every((entry) => entry.because !== "hidden" || other.devices.some((d) => sameDevice(d, entry)));
+		!waits(m) || m.same.open.every((entry) => entry.because !== "hidden" || other.devices.some((d) => sameDevice(d, entry)));
 	const hinted = (l, o) => {
 		const lan = rowFor.get(l);
 		const overlay = rowFor.get(o);
@@ -241,6 +244,8 @@ export function claim({ machines, devices, refuse = [], limit, now }) {
 	};
 
 	const merged = [];
+	/** a new machine that took over a stored record -> the name that record held */
+	const carried = new Map();
 	function fold(into, from) {
 		into.devices.push(...from.devices);
 		into.devices.sort(byPlace);
@@ -249,6 +254,7 @@ export function claim({ machines, devices, refuse = [], limit, now }) {
 		for (const entry of from.same.open) note(into.same.open, entry);
 		into.same.open = into.same.open.filter((entry) => !into.devices.some((d) => sameDevice(d, entry)));
 		into.name.since ??= from.name.since;
+		if (into.id === null && from.id !== null) carried.set(into, from.name.held);
 		if (into.id === null) into.id = from.id;
 		else if (from.id !== null) merged.push({ from: from.id, into: into.id });
 		all.splice(all.indexOf(from), 1);
@@ -334,10 +340,8 @@ export function claim({ machines, devices, refuse = [], limit, now }) {
 		const result = got.get(m);
 		const held = result?.name ?? null;
 		const custom = w?.step === "typed";
-		if (held !== m.name.held) {
-			m.name.held = held;
-			m.name.since = now;
-		}
+		if (held !== (carried.get(m) ?? m.name.held)) m.name.since = now;
+		m.name.held = held;
 		if (!held) m.name.wish = null;
 		else if (!(result.fallback && custom)) m.name.wish = { step: w.step, name: w.name };
 		delete m.name.taken;
