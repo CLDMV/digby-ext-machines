@@ -83,6 +83,12 @@ export function within(name, zone) {
 	return inner === outer || inner.endsWith(`.${outer}`);
 }
 
+/**
+ * The names a machine answers under, from what is stored of its name: the held one and the extra names it has.
+ * @param {{ held?: string | null, extra?: string[] } | undefined} name
+ */
+export const namesOf = (name) => [name?.held, ...(name?.extra ?? [])].filter(Boolean);
+
 /** Has the name a dot of its own, and so says where it goes? */
 export function dotted(name) {
 	return fold(name).slice(0, -1).includes(".");

@@ -8,7 +8,7 @@ import { claim, sameDevice } from "./claim.mjs";
 import { equal } from "./equal.mjs";
 import { claimed, dotted, fold, full, within } from "./name.mjs";
 import { published } from "./published.mjs";
-import { keyOf, reaches, targets, wanted } from "./rows.mjs";
+import { aimOf, keyOf, targets, wanted } from "./rows.mjs";
 import { fieldOf, gives, joined, PERSON, POLICY, toFields, toMachine } from "./stored.mjs";
 
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -137,8 +137,8 @@ export async function plan(house, { check, now, id, limit }) {
 	let desired = [];
 	if (home) {
 		for (const entry of answers) {
-			const aim = aims[entry.place];
-			if (aim.view || !reaches(entry)) continue;
+			const aim = aimOf(entry, aims);
+			if (!aim || aim.view) continue;
 			left.push({ machine: entry.machine, name: full(entry.name, home), view: policy.views[entry.place], code: aim.code });
 		}
 		desired = wanted(answers, aims, home);

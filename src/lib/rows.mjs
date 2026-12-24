@@ -2,7 +2,7 @@
  * How a published name becomes a record in zones, and back. Pure functions: data in, data out.
  */
 
-import { dotted, fold, full } from "./name.mjs";
+import { dotted, fold, full, namesOf } from "./name.mjs";
 
 const PLACES = ["lan", "overlay"];
 const A = 1;
@@ -31,8 +31,11 @@ export function targets(policy, views) {
 /** What makes a record the one it is: its name, type and view. */
 export const keyOf = (record) => JSON.stringify([fold(record.name), record.type, record.view]);
 
-/** Does a published entry go into the view for its place? One for Tailscale can say no. */
-export const reaches = (entry) => entry.place !== "overlay" || entry.overlay !== false;
+/**
+ * Where a published entry goes: the target of its place, or null when it stays out of that place. An entry for
+ * Tailscale can say no.
+ */
+export const aimOf = (entry, aims) => (entry.place === "overlay" && entry.overlay === false ? null : aims[entry.place]);
 
 /**
  * Published rows as records: one per name, type and view, with all its addresses, sorted.
@@ -46,8 +49,8 @@ export function wanted(names, aims, zone) {
 	if (!zone) return [];
 	const records = new Map();
 	for (const entry of names) {
-		const aim = aims[entry.place];
-		if (!aim.view || !reaches(entry)) continue;
+		const aim = aimOf(entry, aims);
+		if (!aim?.view) continue;
 		const name = full(entry.name, zone);
 		const type = entry.address.includes(":") ? AAAA : A;
 		const key = keyOf({ name, type, view: aim.view });
@@ -81,8 +84,8 @@ export function before(rows, { machines, policy }) {
 	if (!policy) return out;
 	for (const machine of machines) {
 		const names = new Set(
-			[machine.name?.held, ...(machine.name?.extra ?? [])]
-				.filter((name) => name && (home || dotted(name)))
+			namesOf(machine.name)
+				.filter((name) => home || dotted(name))
 				.map((name) => full(name, home))
 		);
 		const places = new Map();

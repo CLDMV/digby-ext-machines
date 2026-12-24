@@ -4,6 +4,7 @@
  */
 
 import { recognise, waits } from "./claim.mjs";
+import { namesOf } from "./name.mjs";
 
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const silent = (code) => ({ rows: [], why: [{ code }] });
@@ -71,7 +72,7 @@ export function published(machine, { devices, networks, taken = {}, keep, before
 		}
 	}
 
-	const names = [...new Set([machine.name.held, ...(machine.name.extra ?? [])])].sort(compare);
+	const names = [...new Set(namesOf(machine.name))].sort(compare);
 	const sorted = [...places.keys()].sort(compare).map((at) => places.get(at));
 	return {
 		rows: names.flatMap((name) => sorted.map((at) => ({ name, ...at }))),
