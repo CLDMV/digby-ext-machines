@@ -114,6 +114,8 @@ function doubts(all) {
 		}
 		m.same.open = open;
 	}
+	// and whoever starts to wait in this round, or the next round would add what this one left out
+	for (const m of all.filter(waits)) waited.add(m);
 	for (const m of all) {
 		if (m.hidden || (!fresh(m) && !waited.has(m))) continue;
 		const mine = m.devices.flatMap(safeNames);
@@ -244,7 +246,7 @@ export function claim({ machines, devices, refuse = [], limit, now }) {
 	};
 
 	const merged = [];
-	/** a new machine that took over a stored record -> the name that record held */
+	/** machine whose held name a join has already changed -> the name its record held */
 	const carried = new Map();
 	function fold(into, from) {
 		into.devices.push(...from.devices);
@@ -253,6 +255,12 @@ export function claim({ machines, devices, refuse = [], limit, now }) {
 		for (const entry of from.same.no) if (!said(into, entry)) into.same.no.push(entry);
 		for (const entry of from.same.open) note(into.same.open, entry);
 		into.same.open = into.same.open.filter((entry) => !into.devices.some((d) => sameDevice(d, entry)));
+		// the plain name the other one had comes along: the joined one needn't keep its number
+		const wish = into.name.wish;
+		if (wish && into.name.held !== wish.name && from.name.held === wish.name) {
+			carried.set(into, into.name.held);
+			into.name.held = wish.name;
+		}
 		into.name.since ??= from.name.since;
 		if (into.id === null && from.id !== null) carried.set(into, from.name.held);
 		if (into.id === null) into.id = from.id;
@@ -321,17 +329,19 @@ export function claim({ machines, devices, refuse = [], limit, now }) {
 
 	// numbers: never a name somebody has or wishes for
 	const blocked = new Set([...owner.keys(), ...[...wants.values()].filter(Boolean).map((w) => w.name)]);
-	const without = all.filter((m) => wants.get(m) && wants.get(m).step !== "typed" && !got.has(m));
-	without.sort((a, b) => STEPS[wants.get(b).step] - STEPS[wants.get(a).step] || byOrder(a, b));
+	// what gets the number: the wished name, or for a typed one that is somebody else's, what was held until now
+	const numbered = (m) => (wants.get(m).step !== "typed" ? wants.get(m) : m.name.held ? m.name.wish : null);
+	const without = all.filter((m) => wants.get(m) && !got.has(m) && numbered(m));
+	without.sort((a, b) => STEPS[numbered(b).step] - STEPS[numbered(a).step] || byOrder(a, b));
 	for (const m of without) {
-		const base = wants.get(m).name;
+		const base = numbered(m).name;
 		let name;
 		for (let n = 2; !name || blocked.has(name) || refused(name, refuse); n++) {
 			const suffix = `-${n}`;
 			name = base.slice(0, limit - suffix.length).replace(/-+$/, "") + suffix;
 		}
 		blocked.add(name);
-		got.set(m, { name, fallback: false });
+		got.set(m, { name, fallback: wants.get(m).step === "typed" });
 	}
 
 	const why = [];

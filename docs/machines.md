@@ -67,7 +67,7 @@ A typed name beats a given one, and a given one beats a reported one. Otherwise 
 
 ### One device in the home network and in Tailscale
 
-The two become one device by themselves when the names match, each has no other candidate, the Tailscale device isn't shared, and Tailscale saw it under the address it has at home. Devices that a person has both named are only asked about. Without the address the page asks "Same device?", and meanwhile the second one has a numbered name.
+The two become one device by themselves when the names match, each has no other candidate, the Tailscale device isn't shared, and Tailscale saw it under the address it has at home. The joined device has the name without a number. Devices that a person has both named are only asked about. Without the address the page asks "Same device?", and meanwhile the second one has a numbered name.
 
 ### Hidden devices and "Same device?"
 

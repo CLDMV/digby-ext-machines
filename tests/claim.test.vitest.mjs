@@ -320,6 +320,18 @@ describe("device names: who gets which", () => {
 		const answered = round(devices, answerNo(twice.machines, "c-2", "c-1"));
 		expect(rows(answered.machines, "c-2", devices)).toEqual([]);
 		expect(asked(answered)).toEqual([["hidden", "c-2", "c-3"]]);
+
+		// a named one that only now starts to wait takes on every hidden namesake in that same round
+		const trio = [1, 2, 3].map((n) => phone(`c-${n}`, made(n), `10.0.10.3${n}`, "n1", "iPhone"));
+		let { machines } = round(trio.slice(0, 1));
+		({ machines } = round(trio.slice(0, 2), machines));
+		({ machines } = round(trio, machines));
+		({ machines } = round(trio, hide(machines, "c-3")));
+		({ machines } = round(trio, hide(machines, "c-1")));
+		expect(of(machines, "c-2").same.open.map((entry) => [entry.id, entry.because])).toEqual([
+			["c-1", "hidden"],
+			["c-3", "hidden"]
+		]);
 	});
 
 	it("row 35: a private ask, then the other one is hidden: the rows go and the name stays", () => {
@@ -370,6 +382,13 @@ describe("device names: who gets which", () => {
 		expect(given.machines).toHaveLength(1);
 		expect(given.machines[0].id).toBe(keeps);
 		expect(given.machines[0].name.held).toBe("roam");
+
+		// the other way round in time: the one that goes in had the plain name, and it comes along
+		const both = round([laptop, node], round([node]).machines).machines;
+		expect(held(both, "c-1")).toBe("laptop-2");
+		const reversed = round([laptop, hinting], both, { now: later(1) });
+		expect(reversed.machines).toHaveLength(1);
+		expect(reversed.machines[0].name).toMatchObject({ held: "laptop", since: later(1) });
 
 		const typedBoth = type(type(first.machines, "c-1", "desk"), "o-1", "roam");
 		const asking = round([laptop, hinting], typedBoth);
@@ -444,6 +463,17 @@ describe("device names: who gets which", () => {
 		expect(of(third.machines, "c-2").name.taken).toEqual(["nas"]);
 		expect(reasons(third, "c-2")).toEqual(["name-taken"]);
 		expect(rows(third.machines, "c-2", [nas, box]).map((row) => row.name)).toEqual(["box"]);
+
+		// a typed name is somebody else's and the held one is then taken too: a number, never no name
+		const pair = [lan("c-4", { mac: mac(4), reported: "attic" }), lan("c-5", { mac: mac(5), reported: "other" })];
+		let { machines } = round(pair);
+		({ machines } = round(pair, type(machines, "c-5", "porch")));
+		({ machines } = round(pair, type(machines, "c-4", "porch"), { now: later(1) }));
+		expect(held(machines, "c-4")).toBe("attic");
+		const lost = round([...pair, lan("c-6", { mac: mac(6), given: "attic" })], machines, { now: later(2) });
+		expect(held(lost.machines, "c-6")).toBe("attic");
+		expect(held(lost.machines, "c-4")).toBe("attic-2");
+		expect(reasons(lost, "c-4")).toEqual(["name-taken"]);
 	});
 
 	it("row 44: a typed name and an alias stay through every change of the device", () => {
