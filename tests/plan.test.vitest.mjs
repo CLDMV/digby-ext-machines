@@ -477,6 +477,23 @@ describe("who is answered", () => {
 		world.devices = [];
 		expect(await marks()).toEqual(held);
 
+		// one view for both places: a lost device's addresses are all kept, the LAN one above all
+		const one = await createWorld();
+		one.records.policy.views = { lan: "lan", overlay: "lan" };
+		one.devices = laptop();
+		await one.sync();
+		const kept = async () => (await one.plan()).serves.map((entry) => [entry.address, entry.kept]);
+		one.known = false;
+		expect(await kept()).toEqual([
+			["10.0.10.31", true],
+			["100.64.0.7", false]
+		]);
+		one.devices = [];
+		expect(await kept()).toEqual([
+			["10.0.10.31", true],
+			["100.64.0.7", true]
+		]);
+
 		const two = await createWorld();
 		two.devices = [box(1, "alpha", "10.0.10.20"), box(2, "box", "10.0.10.21")];
 		await two.sync();

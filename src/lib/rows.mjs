@@ -28,6 +28,9 @@ export function targets(policy, views) {
 	);
 }
 
+/** What makes a record the one it is: its name, type and view. */
+export const keyOf = (record) => JSON.stringify([fold(record.name), record.type, record.view]);
+
 /** Does a published entry go into the view for its place? One for Tailscale can say no. */
 export const reaches = (entry) => entry.place !== "overlay" || entry.overlay !== false;
 
@@ -47,12 +50,14 @@ export function wanted(names, aims, zone) {
 		if (!aim.view || !reaches(entry)) continue;
 		const name = full(entry.name, zone);
 		const type = entry.address.includes(":") ? AAAA : A;
-		const key = JSON.stringify([name, type, aim.view]);
+		const key = keyOf({ name, type, view: aim.view });
 		if (!records.has(key)) records.set(key, { name, type, view: aim.view, ttl: 60, source: "machines", addresses: [], turns: false });
 		const record = records.get(key);
 		record.turns ||= entry.turns === true;
 		const there = record.addresses.find((other) => other.address === entry.address);
-		if (there) there.kept &&= entry.kept === true;
+		// on a view both places share, a lost device's address is listed under both, and one of the two says it was
+		// kept; nothing tells a LAN address from a Tailscale one then, so both count
+		if (there) there.kept ||= entry.kept === true;
 		else record.addresses.push({ address: entry.address, machine: entry.machine, kept: entry.kept === true });
 	}
 	return [...records.keys()].sort(compare).map((key) => {

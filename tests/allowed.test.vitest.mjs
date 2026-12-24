@@ -28,6 +28,12 @@ describe("what may be written", () => {
 		}
 		expect(write("machine-network", { purpose: "guest" }, network, true)).toEqual({ fields: { purpose: "guest" } });
 		expect(write("machine", { other: 1 }, machine, true)).toEqual(refused(null));
+		for (const op of ["create", "update", "delete"]) {
+			expect(write("machine-network", { names: true }, network, true, op)).toEqual({ fields: { names: true } });
+			expect(write("machine-policy", { zone: "lan.example.com." }, policy, true, op)).toEqual({
+				fields: { zone: "lan.example.com." }
+			});
+		}
 		for (const op of ["move", "upsert"]) expect(write("machine", {}, machine, true, op)).toEqual(refused(null));
 
 		// anybody else; an empty or missing writer is anybody else
@@ -41,6 +47,10 @@ describe("what may be written", () => {
 		expect(write("machine", { aliases: [] }, machine, false)).toEqual(refused("aliases"));
 		expect(write("machine", { apart: [{ driver: "unifi", id: "c-2", mac: null }] }, machine, false)).toEqual(refused("same"));
 		expect(write("machine", { note: "x", other: 1 }, machine, false).code).toBe("use-intent");
+		// what every object has is no listed field
+		for (const field of ["constructor", "toString", "valueOf"]) {
+			expect(write("machine", { [field]: "x" }, machine, false)).toEqual(refused(null));
+		}
 		expect(write("machine-network", { names: false }, network, false)).toEqual(refused("names"));
 		expect(write("machine-policy", { zone: "lan.example.com." }, policy, false)).toEqual(refused("change"));
 

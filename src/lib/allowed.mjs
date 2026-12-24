@@ -22,7 +22,11 @@ const OWN_OPS = ["create", "update", "delete"];
 const OPEN = { machine: { note: () => true, hidden: (value) => value === false } };
 
 const refuse = (use) => ({ code: "use-intent", use: use ?? null });
-const intent = (type, field) => (typeof INTENT[type] === "string" ? INTENT[type] : INTENT[type]?.[field]);
+const intent = (type, field) => {
+	const uses = INTENT[type] ?? {};
+	if (typeof uses === "string") return uses;
+	return Object.hasOwn(uses, field) ? uses[field] : null;
+};
 
 /**
  * @param {string} type - the record type
@@ -43,7 +47,9 @@ export function allowed(type, { op, fields = {} }, current, own) {
 	}
 	// what counts is the change: a restored version sends the whole record
 	const changed = Object.keys(fields).filter((field) => !equal(fieldOf(fields, field), fieldOf(current, field)));
-	const refused = changed.filter((field) => !OPEN[type]?.[field]?.(fields[field]));
+	// its own entries only: `constructor` and the like are no listed fields
+	const open = OPEN[type] ?? {};
+	const refused = changed.filter((field) => !(Object.hasOwn(open, field) && open[field](fields[field])));
 	if (refused.length) {
 		const first = shape.find((field) => refused.includes(field)) ?? refused[0];
 		return refuse(intent(type, first));

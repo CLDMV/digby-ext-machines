@@ -8,13 +8,12 @@ import { claim, sameDevice } from "./claim.mjs";
 import { equal } from "./equal.mjs";
 import { claimed, dotted, fold, full, within } from "./name.mjs";
 import { published } from "./published.mjs";
-import { reaches, targets, wanted } from "./rows.mjs";
+import { keyOf, reaches, targets, wanted } from "./rows.mjs";
 import { fieldOf, gives, joined, PERSON, POLICY, toFields, toMachine } from "./stored.mjs";
 
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const byText = (a, b) => compare(JSON.stringify(a), JSON.stringify(b));
 const unique = (list) => [...new Map(list.map((entry) => [JSON.stringify(entry), entry])).values()].sort(byText);
-const rowKey = (row) => JSON.stringify([fold(row.name), row.type, row.view]);
 const fieldsOf = (record) => ({ name: record.name, type: record.type, view: record.view, ttl: record.ttl, records: record.records });
 
 /** The fields of `next` that differ from the stored record, or null. */
@@ -159,16 +158,16 @@ export async function plan(house, { check, now, id, limit }) {
 		const existing = new Map();
 		const out = { gone: [], change: [], add: [], same: [] };
 		for (const row of [...house.rows].sort((a, b) => compare(a.id, b.id))) {
-			if (row.stray || above(row) || existing.has(rowKey(row))) out.gone.push(row);
-			else existing.set(rowKey(row), row);
+			if (row.stray || above(row) || existing.has(keyOf(row))) out.gone.push(row);
+			else existing.set(keyOf(row), row);
 		}
 		for (const want of records) {
-			const row = existing.get(rowKey(want));
+			const row = existing.get(keyOf(want));
 			if (!row) {
 				out.add.push(want);
 				continue;
 			}
-			existing.delete(rowKey(want));
+			existing.delete(keyOf(want));
 			if (equal([...row.records].sort(compare), want.records)) out.same.push({ row, want });
 			else out.change.push({ row, want });
 		}
