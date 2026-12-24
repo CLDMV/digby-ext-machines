@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { HOME, NOW, box, createWorld, net, on, overlay, quiet, zone } from "./helpers/house.mjs";
-import { codesOf, edit, lan, mac, of, reasons, round, view } from "./helpers/machines-fixtures.mjs";
+import { codesOf, edit, freeze, lan, mac, of, reasons, round, view } from "./helpers/machines-fixtures.mjs";
 
 const NAS = "nas.lan.example.com.";
 const at = (name) => `${name}.lan.example.com. lan`;
@@ -415,6 +415,27 @@ describe("who is answered", () => {
 		expect(result.machines.remove).toEqual([second]);
 		expect(result.networks.save).toEqual([{ id: net(world.records, "n1").id, fields: { names: false }, create: false }]);
 		expect(result.policy).toEqual({ id: "policy-1", fields: { zone: "example.com." }, create: false });
+
+		// the same lists the other way round give the same plan, and nothing given is changed
+		world.devices = [box(1, "alpha", "10.0.10.30"), two];
+		const house = world.house();
+		const turned = structuredClone(house);
+		for (const list of [
+			turned.machines,
+			turned.networks,
+			turned.stored.machines,
+			turned.stored.networks,
+			turned.rows,
+			turned.report.devices,
+			turned.report.networks.list
+		]) {
+			list.reverse();
+		}
+		const given = structuredClone(house);
+		const plain = await world.plan(undefined, freeze(house));
+		expect(plain.rows.change).toHaveLength(1);
+		expect(await world.plan(undefined, freeze(turned))).toEqual(plain);
+		expect(house).toEqual(given);
 	});
 
 	it("row 54: a row in a zone that no longer takes its name goes and is added where it belongs", async () => {

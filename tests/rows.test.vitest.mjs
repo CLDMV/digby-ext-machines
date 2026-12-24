@@ -1,7 +1,7 @@
 /* Published names as records in zones: digby#22. */
 
 import { describe, expect, it } from "vitest";
-import { HOME, box, createWorld, on, overlay, zone } from "./helpers/house.mjs";
+import { HOME, box, createWorld, on, overlay, quiet, zone } from "./helpers/house.mjs";
 
 /** A laptop that is in the LAN and in Tailscale, seen under its LAN address. */
 const laptop = () => [
@@ -29,6 +29,11 @@ describe("published names as records", () => {
 			record("nas.lan.example.com.", "lan", ["10.0.10.40", "10.0.10.41"])
 		]);
 		expect(world.records.machines).toHaveLength(2);
+
+		// nothing to change: zones isn't asked
+		const asked = world.checks.length;
+		expect(quiet(await world.plan())).toBe(true);
+		expect(world.checks).toHaveLength(asked);
 	});
 
 	it("row 2: both places on one view share one record with both addresses", async () => {

@@ -6,9 +6,9 @@
 
 import { claim, sameDevice } from "./claim.mjs";
 import { equal } from "./equal.mjs";
-import { claimed, fold, full, within } from "./name.mjs";
+import { claimed, dotted, fold, full, within } from "./name.mjs";
 import { published } from "./published.mjs";
-import { targets, wanted } from "./rows.mjs";
+import { reaches, targets, wanted } from "./rows.mjs";
 import { fieldOf, gives, joined, PERSON, POLICY, toFields, toMachine } from "./stored.mjs";
 
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -110,7 +110,7 @@ export async function plan(house, { check, now, id, limit }) {
 			const name = claimed(alias.name, home);
 			const flag = flags.get(name) ?? { overlay: false, turns: false };
 			// an extra name with a dot goes to Tailscale's view only when it says so
-			flag.overlay ||= !fold(alias.name).slice(0, -1).includes(".") || alias.overlay === true;
+			flag.overlay ||= !dotted(alias.name) || alias.overlay === true;
 			flag.turns ||= alias.turns === true;
 			flags.set(name, flag);
 		}
@@ -139,7 +139,7 @@ export async function plan(house, { check, now, id, limit }) {
 	if (home) {
 		for (const entry of answers) {
 			const aim = aims[entry.place];
-			if (aim.view || (entry.place === "overlay" && entry.overlay === false)) continue;
+			if (aim.view || !reaches(entry)) continue;
 			left.push({ machine: entry.machine, name: full(entry.name, home), view: policy.views[entry.place], code: aim.code });
 		}
 		desired = wanted(answers, aims, home);
@@ -207,7 +207,7 @@ export async function plan(house, { check, now, id, limit }) {
 	};
 	for (const entry of entries) {
 		if (entry.answer.code) drop(entry, entry.answer.code);
-		else if (within(entry.want.name, home) && fold(entry.answer.zone) !== home) drop(entry, "home-missing");
+		else if (above({ name: entry.want.name, zone: entry.answer.zone })) drop(entry, "home-missing");
 	}
 	for (const zone of answer.zones ?? []) {
 		if (fold(zone.name) === home) continue;

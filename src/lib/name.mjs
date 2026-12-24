@@ -83,13 +83,18 @@ export function within(name, zone) {
 	return inner === outer || inner.endsWith(`.${outer}`);
 }
 
+/** Has the name a dot of its own, and so says where it goes? */
+export function dotted(name) {
+	return fold(name).slice(0, -1).includes(".");
+}
+
 /**
  * The full name of a name a machine holds: one without a dot goes below the home domain, one with a dot says
  * where it goes.
  */
 export function full(name, home) {
 	const folded = fold(name);
-	return folded.slice(0, -1).includes(".") ? folded : `${folded}${fold(home)}`;
+	return dotted(folded) ? folded : `${folded}${fold(home)}`;
 }
 
 /**
