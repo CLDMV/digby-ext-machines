@@ -334,6 +334,42 @@ describe("who is answered", () => {
 		expect(view(machines, "c-1", [], { before: [row] }).rows).toEqual([{ name: "nas", ...row }]);
 	});
 
+	it("row 42: a laptop of which the list has lost one device keeps that one's address", async () => {
+		const world = await createWorld();
+		world.devices = laptop();
+		await world.sync();
+		const all = world.answers();
+		expect(Object.keys(all)).toHaveLength(2);
+		for (const rest of laptop()) {
+			world.devices = [rest];
+			const result = await world.sync();
+			expect(world.answers()).toEqual(all);
+			expect(reasonsOf(result, world.record("c-1"))).toEqual(["not-reported"]);
+		}
+
+		const [device, node] = laptop();
+		const lanRow = { place: "lan", address: "10.0.10.31" };
+		// a machine that has no device at home any more keeps nothing there
+		const alone = round([node]).machines;
+		expect(view(alone, "o-1", [node], { before: [lanRow] }).rows.map((row) => row.address)).toEqual(["100.64.0.7"]);
+		// on a shared view the old address of the device that is there can't be told from the lost one's
+		const { machines } = round([device, node]);
+		const moved = { ...node, addresses: [{ value: "100.64.0.9" }] };
+		const before = ["lan", "overlay"].map((place) => ({ place, address: "100.64.0.7" }));
+		expect(view(machines, "o-1", [moved], { before }).rows.map((row) => row.address)).toEqual(["100.64.0.9"]);
+	});
+
+	it("row 42: another device under the lost one's id is another device, and its address is its own", async () => {
+		const world = await createWorld();
+		world.devices = [box(1, "nas", "10.0.10.20")];
+		await world.sync();
+		const lost = world.record("c-1");
+		world.devices = [{ ...box(2, "tv", "10.0.10.20"), id: "c-1" }];
+		const result = await world.sync();
+		expect(world.answers()).toEqual({ [at("tv")]: ["10.0.10.20"] });
+		expect(reasonsOf(result, lost)).toEqual(["address-moved", "not-reported"]);
+	});
+
 	it("row 43: without networks no new device gets a retired one's address, and a renamed one keeps its own", async () => {
 		const world = await createWorld();
 		world.devices = [box(1, "old", "10.0.10.20")];

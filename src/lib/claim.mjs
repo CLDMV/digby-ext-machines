@@ -44,10 +44,10 @@ const key = (device) => ref(device).mac ?? JSON.stringify([device.driver, device
 /** Do two device entries or rows name one device? */
 export const sameDevice = (a, b) => key(a) === key(b);
 const madeUp = (mac) => (parseInt(mac.slice(0, 2), 16) & 2) !== 0;
-const bare = (row) => row.place === "lan" && !macKey(row.mac);
+const bare = (row) => row.place !== "overlay" && !macKey(row.mac);
 
 /** Is this reported row that stored device? A `lan` row without a MAC is known by driver and id only. */
-function matches(stored, row) {
+export function matches(stored, row) {
 	if (bare(row)) return Boolean(macKey(stored.mac)) && stored.driver === row.driver && stored.id === row.id;
 	return sameDevice(stored, row);
 }

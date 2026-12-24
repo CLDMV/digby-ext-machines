@@ -22,7 +22,7 @@ function changes(next, stored, names) {
 	return changed.length ? Object.fromEntries(changed.map((field) => [field, next[field]])) : null;
 }
 
-/** Which device has each address now: one that is there, then online, then seen last. */
+/** The row of the device that has each address now: one that is there, then online, then seen last. */
 function holders(devices) {
 	const since = (row) => row.missing?.since ?? null;
 	const stronger = (a, b) =>
@@ -38,7 +38,7 @@ function holders(devices) {
 			if (!current || stronger(row, current) < 0) best.set(value, row);
 		}
 	}
-	return Object.fromEntries([...best].map(([value, row]) => [value, { driver: row.driver, id: row.id }]));
+	return Object.fromEntries(best);
 }
 
 /**

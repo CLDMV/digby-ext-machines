@@ -3,7 +3,7 @@
  * what `claim` stored and never works a name, a device or a question out again.
  */
 
-import { recognise, waits } from "./claim.mjs";
+import { matches, recognise, waits } from "./claim.mjs";
 import { namesOf } from "./name.mjs";
 
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -14,7 +14,8 @@ const silent = (code) => ({ rows: [], why: [{ code }] });
  * @param {object} options
  * @param {object[]} options.devices - the reported rows
  * @param {{ known: boolean, names?: Record<string, boolean> }} options.networks - which networks give names
- * @param {Record<string, { driver: string, id: string }>} [options.taken] - which device has an address now
+ * @param {Record<string, { driver: string, id: string, place?: string, mac?: string }>} [options.taken] - the reported
+ *   row of the device that has an address now
  * @param {number} options.keep - how many days a missing device keeps its rows
  * @param {{ place: string, address: string }[]} [options.before] - the addresses that have a row now
  * @returns {{ rows: { name: string, place: string, address: string }[], why: object[] }}
@@ -25,11 +26,9 @@ export function published(machine, { devices, networks, taken = {}, keep, before
 	if (!machine.name.held) return silent("name-empty");
 
 	const found = recognise(machine, devices);
-	const id = (device) => JSON.stringify([device.driver, device.id]);
-	const own = new Set(found.flatMap(({ stored, rows }) => [stored, ...rows]).map(id));
 
 	/** Has another device this address now? */
-	const moved = (value) => Object.hasOwn(taken, value) && !own.has(id(taken[value]));
+	const moved = (value) => Object.hasOwn(taken, value) && !found.some(({ stored }) => matches(stored, taken[value]));
 
 	/** Why this address gets no row, or null. */
 	function refusal(row, { value, network }, guest) {
@@ -52,14 +51,22 @@ export function published(machine, { devices, networks, taken = {}, keep, before
 	const drop = (code, place, address) => why.set(JSON.stringify([code, JSON.stringify([place, address])]), { code, place, address });
 
 	const reported = found.flatMap(({ rows }) => rows);
-	if (!reported.length) {
-		// the list has lost the device: what is there stays
+	// the places where the list has lost every device the machine has; with none left at all, both
+	const seen = new Set(reported.map((row) => row.place));
+	const had = found.map(({ stored }) => (stored.mac ? "lan" : "overlay"));
+	const lost = new Set(seen.size ? had.filter((place) => !seen.has(place)) : ["lan", "overlay"]);
+	if (lost.size) {
 		say("not-reported");
+		// what is there stays; on a view both places share, an address is listed under both and may be an old one of
+		// the device that is still reported
+		const doubtful = (value) => before.some((other) => other.address === value && !lost.has(other.place));
 		for (const old of before) {
+			if (doubtful(old.address)) continue;
 			if (moved(old.address)) drop("address-moved", old.place, old.address);
 			else keepAt(old.place, old.address);
 		}
-	} else if (!reported.some((row) => row.addresses.length)) say("no-address");
+	}
+	if (reported.length && !reported.some((row) => row.addresses.length)) say("no-address");
 
 	for (const { rows } of found) {
 		const guest = rows.some((row) => row.guest === true);
