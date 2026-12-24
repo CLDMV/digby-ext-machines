@@ -68,3 +68,41 @@ export function typed(text, { limit }) {
 	const name = safe(text, { limit });
 	return name !== null && name === text ? { name } : { name: null, suggestion: name };
 }
+
+/**
+ * A full name in zones' spelling: lower case, one dot at the end.
+ * @param {string} name
+ */
+export function fold(name) {
+	return `${String(name).toLowerCase().replace(/\.+$/, "")}.`;
+}
+
+/** Is this name the zone's name or below it? */
+export function within(name, zone) {
+	const [inner, outer] = [fold(name), fold(zone)];
+	return inner === outer || inner.endsWith(`.${outer}`);
+}
+
+/**
+ * The full name of a name a machine holds: one without a dot goes below the home domain, one with a dot says
+ * where it goes.
+ */
+export function full(name, home) {
+	const folded = fold(name);
+	return folded.slice(0, -1).includes(".") ? folded : `${folded}${fold(home)}`;
+}
+
+/**
+ * The name an extra name claims: one label below the home domain claims the label alone, so it can't go round
+ * the owner of that name.
+ * @param {string} name - the extra name as typed
+ * @param {string | null} home
+ */
+export function claimed(name, home) {
+	const folded = fold(name);
+	if (home && folded !== fold(home) && within(folded, home)) {
+		const label = folded.slice(0, -fold(home).length - 1);
+		if (!label.includes(".")) return label;
+	}
+	return folded.slice(0, -1);
+}

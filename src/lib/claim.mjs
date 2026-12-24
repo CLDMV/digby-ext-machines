@@ -19,7 +19,9 @@ export const codes = Object.freeze([
 	"network-none",
 	"address-moved",
 	"gone",
-	"no-mac"
+	"no-mac",
+	"not-reported",
+	"no-address"
 ]);
 
 const STEPS = { reported: 1, given: 2, typed: 3 };
@@ -39,7 +41,8 @@ function macKey(mac) {
 /** A device as `same` and the asks name it. Only a stored device or a `lan` row carries a MAC. */
 const ref = (device) => ({ driver: device.driver, id: device.id, mac: device.place === "overlay" ? null : macKey(device.mac) });
 const key = (device) => ref(device).mac ?? JSON.stringify([device.driver, device.id]);
-const sameDevice = (a, b) => key(a) === key(b);
+/** Do two device entries or rows name one device? */
+export const sameDevice = (a, b) => key(a) === key(b);
 const madeUp = (mac) => (parseInt(mac.slice(0, 2), 16) & 2) !== 0;
 const bare = (row) => row.place === "lan" && !macKey(row.mac);
 
@@ -298,7 +301,7 @@ export function claim({ machines, devices, refuse = [], limit, now }) {
 		for (const alias of m.aliases) {
 			// one it already has is held like a name: a new claim of the same step doesn't take it (rule 11)
 			const holder = Boolean(m.name.extra?.includes(alias));
-			if (!alias.includes(".")) claims.push({ m, name: alias, rank: STEPS.typed, holder, alias: true });
+			claims.push({ m, name: alias, rank: STEPS.typed, holder, alias: true });
 		}
 		const w = wants.get(m);
 		if (!w) continue;
