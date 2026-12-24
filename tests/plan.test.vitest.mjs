@@ -154,6 +154,16 @@ describe("who is answered", () => {
 		await moved.sync((house) => (house.policy.zone = "example.net."));
 		expect(moved.answers()["files.example.net. lan"]).toEqual(["10.0.10.21"]);
 		expect(quiet(await moved.sync())).toBe(true);
+
+		// two spellings that claim one name below the old home domain: it holds both of what they claim afterwards
+		const twice = await createWorld({ zones: [zone(HOME), zone("example.net.", { lock: "private" })] });
+		twice.devices = [box(1, "shelf", "10.0.10.20"), box(2, "hall", "10.0.10.21")];
+		await twice.sync();
+		await twice.sync((house) => (on(house, "c-2").aliases = [alias("files"), alias("files.lan.example.com")]));
+		await twice.sync((house) => (on(house, "c-1").aliases = [alias("files")]));
+		await twice.sync((house) => (house.policy.zone = "example.net."));
+		expect(twice.answers()["files.example.net. lan"]).toEqual(["10.0.10.21"]);
+		expect(quiet(await twice.sync())).toBe(true);
 	});
 
 	it("row 19: an extra name one label below the home domain goes to the owner of that name", async () => {

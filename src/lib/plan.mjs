@@ -65,8 +65,12 @@ export async function plan(house, { check, now, id, limit }) {
 			.map((record) => {
 				const machine = toMachine(record);
 				// the extra names it has were claimed below the stored home domain: the same ones, as this one claims them
-				const renamed = new Map(machine.aliases.map((alias) => [claimed(alias, storedHome), claimed(alias, home)]));
-				machine.name.extra = machine.name.extra.map((name) => renamed.get(name) ?? name);
+				// (two that claimed one name there may claim two here)
+				const extra = machine.name.extra.flatMap((name) => {
+					const claims = machine.aliases.filter((alias) => claimed(alias, storedHome) === name).map((alias) => claimed(alias, home));
+					return claims.length ? claims : [name];
+				});
+				machine.name.extra = [...new Set(extra)];
 				machine.aliases = [...new Set(machine.aliases.map((alias) => claimed(alias, home)))];
 				return machine;
 			}),
