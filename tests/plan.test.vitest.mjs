@@ -142,6 +142,18 @@ describe("who is answered", () => {
 		const result = await world.sync((house) => (on(house, "c-2").aliases = [alias("files.example.net")]));
 		expect(world.answers()["files.example.net. lan"]).toEqual(["10.0.10.20"]);
 		expect(result.why).toContainEqual({ machine: world.record("c-2").id, code: "name-taken", name: "files.example.net" });
+
+		// another home domain makes the name one label below it: it stays with the one that has it, though the other
+		// device sorts first
+		const moved = await createWorld({ zones: [zone(HOME), zone("example.net.", { lock: "private" })] });
+		moved.devices = [box(1, "shelf", "10.0.10.20"), box(2, "hall", "10.0.10.21")];
+		await moved.sync();
+		await moved.sync((house) => (on(house, "c-2").aliases = [alias("files.example.net")]));
+		await moved.sync((house) => (on(house, "c-1").aliases = [alias("files.example.net")]));
+		expect(moved.answers()["files.example.net. lan"]).toEqual(["10.0.10.21"]);
+		await moved.sync((house) => (house.policy.zone = "example.net."));
+		expect(moved.answers()["files.example.net. lan"]).toEqual(["10.0.10.21"]);
+		expect(quiet(await moved.sync())).toBe(true);
 	});
 
 	it("row 19: an extra name one label below the home domain goes to the owner of that name", async () => {

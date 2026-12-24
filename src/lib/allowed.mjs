@@ -49,7 +49,7 @@ export function allowed(type, { op, fields = {} }, current, own) {
 	const changed = Object.keys(fields).filter((field) => !equal(fieldOf(fields, field), fieldOf(current, field)));
 	// its own entries only: `constructor` and the like are no listed fields
 	const open = OPEN[type] ?? {};
-	const refused = changed.filter((field) => !(Object.hasOwn(open, field) && open[field](fields[field])));
+	const refused = changed.filter((field) => !(Object.hasOwn(open, field) && open[field](fieldOf(fields, field))));
 	if (refused.length) {
 		const first = shape.find((field) => refused.includes(field)) ?? refused[0];
 		return refuse(intent(type, first));

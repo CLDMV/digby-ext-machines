@@ -44,6 +44,8 @@ describe("what may be written", () => {
 			});
 		}
 		expect(write("machine", { hidden: true }, { ...machine, hidden: false }, false)).toEqual(refused("hide"));
+		// no value is not hidden, so this shows the device again
+		expect(write("machine", { hidden: null }, machine, false)).toEqual({ fields: { hidden: null } });
 		expect(write("machine", { aliases: [] }, machine, false)).toEqual(refused("aliases"));
 		expect(write("machine", { apart: [{ driver: "unifi", id: "c-2", mac: null }] }, machine, false)).toEqual(refused("same"));
 		expect(write("machine", { note: "x", other: 1 }, machine, false).code).toBe("use-intent");

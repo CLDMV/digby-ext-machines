@@ -58,11 +58,15 @@ export async function plan(house, { check, now, id, limit }) {
 	/* the machines */
 
 	const records = new Map(house.machines.map((record) => [record.id, record]));
+	const storedHome = house.stored.policy?.zone ? fold(house.stored.policy.zone) : null;
 	const result = claim({
 		machines: [...house.machines]
 			.sort((a, b) => compare(a.id, b.id))
 			.map((record) => {
 				const machine = toMachine(record);
+				// the extra names it has were claimed below the stored home domain: the same ones, as this one claims them
+				const renamed = new Map(machine.aliases.map((alias) => [claimed(alias, storedHome), claimed(alias, home)]));
+				machine.name.extra = machine.name.extra.map((name) => renamed.get(name) ?? name);
 				machine.aliases = [...new Set(machine.aliases.map((alias) => claimed(alias, home)))];
 				return machine;
 			}),
