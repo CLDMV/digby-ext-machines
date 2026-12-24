@@ -296,7 +296,9 @@ export function claim({ machines, devices, refuse = [], limit, now }) {
 	const claims = [];
 	for (const m of all) {
 		for (const alias of m.aliases) {
-			if (!alias.includes(".")) claims.push({ m, name: alias, rank: STEPS.typed, holder: false, alias: true });
+			// one it already has is held like a name: a new claim of the same step doesn't take it (rule 11)
+			const holder = Boolean(m.name.extra?.includes(alias));
+			if (!alias.includes(".")) claims.push({ m, name: alias, rank: STEPS.typed, holder, alias: true });
 		}
 		const w = wants.get(m);
 		if (!w) continue;
@@ -361,9 +363,11 @@ export function claim({ machines, devices, refuse = [], limit, now }) {
 		m.name.held = held;
 		if (!held) m.name.wish = null;
 		else if (!(result.fallback && custom)) m.name.wish = { step: w.step, name: w.name };
-		delete m.name.taken;
 		const taken = [...(lost.get(m) ?? [])].sort();
-		if (taken.length) m.name.taken = taken;
+		// the extra names it has; `published` answers these and no others
+		const extra = m.aliases.filter((alias) => !taken.includes(alias));
+		if (extra.length) m.name.extra = extra;
+		else delete m.name.extra;
 
 		const reason = (code, more) => why.push({ machine: m.id, device: ref(m.devices[0]), code, ...more });
 		for (const name of taken) reason("name-taken", { name });

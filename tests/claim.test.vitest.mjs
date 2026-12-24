@@ -467,15 +467,26 @@ describe("device names: who gets which", () => {
 		const first = round([nas, box]);
 		const second = round([nas, box], alias(first.machines));
 		expect(held(second.machines, "c-1")).toBe("nas-2");
-		expect(of(second.machines, "c-2").name.taken).toBeUndefined();
+		expect(of(second.machines, "c-2").name.extra).toEqual(["nas"]);
 		expect(rows(second.machines, "c-2", [nas, box]).map((row) => row.name)).toEqual(["box", "nas"]);
 
 		const typedFirst = round([nas, box], type(first.machines, "c-1", "nas"));
 		const third = round([nas, box], alias(typedFirst.machines));
 		expect(held(third.machines, "c-1")).toBe("nas");
-		expect(of(third.machines, "c-2").name.taken).toEqual(["nas"]);
+		expect(of(third.machines, "c-2").name.extra).toBeUndefined();
 		expect(reasons(third, "c-2")).toEqual(["name-taken"]);
 		expect(rows(third.machines, "c-2", [nas, box]).map((row) => row.name)).toEqual(["box"]);
+
+		// an extra name a device has isn't taken by the same name typed later for one that was seen earlier
+		const shelf = lan("c-10", { mac: mac(10), reported: "shelf", first: LATE });
+		const hall = lan("c-11", { mac: mac(11), reported: "hall", first: EARLY });
+		const files = edit(round([shelf, hall]).machines, "c-10", (machine) => (machine.aliases = ["files"]));
+		const has = round([shelf, hall], files);
+		const after = round([shelf, hall], type(has.machines, "c-11", "files"));
+		expect(of(after.machines, "c-10").name.extra).toEqual(["files"]);
+		expect(held(after.machines, "c-11")).toBe("hall");
+		expect(reasons(after, "c-10")).toEqual([]);
+		expect(reasons(after, "c-11")).toEqual(["name-taken"]);
 
 		// a typed name is somebody else's and the held one is then taken too: a number, never no name
 		const pair = [lan("c-4", { mac: mac(4), reported: "attic" }), lan("c-5", { mac: mac(5), reported: "other" })];

@@ -55,8 +55,7 @@ export function published(machine, { devices, networks, taken = {}, keep, before
 		}
 	}
 
-	const aliases = machine.aliases.filter((alias) => !machine.name.taken?.includes(alias));
-	const names = [...new Set([machine.name.held, ...aliases])].sort(compare);
+	const names = [...new Set([machine.name.held, ...(machine.name.extra ?? [])])].sort(compare);
 	const sorted = [...places.keys()].sort(compare).map((at) => places.get(at));
 	return {
 		rows: names.flatMap((name) => sorted.map((at) => ({ name, ...at }))),

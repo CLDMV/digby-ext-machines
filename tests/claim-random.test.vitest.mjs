@@ -142,8 +142,7 @@ function broken(input, devices, result) {
 
 	const owner = new Map();
 	for (const m of machines) {
-		const aliases = m.aliases.filter((alias) => !m.name.taken?.includes(alias));
-		for (const name of [m.name.held, ...aliases].filter(Boolean)) {
+		for (const name of [m.name.held, ...(m.name.extra ?? [])].filter(Boolean)) {
 			if (owner.has(name) && owner.get(name) !== m) out.push(`two machines called ${name}`);
 			owner.set(name, m);
 		}

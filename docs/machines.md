@@ -73,7 +73,7 @@ The two become one device by themselves when the names match, each has no other 
 
 A device set to "No name" isn't answered at all, extra names included. A new device with the same name waits until the question "Same device?" about the two is answered, because it may be the hidden one with a new address. This is the only case in which a device waits.
 
-A question that stands beside a device with a name, such as two phones called `iphone`, holds nothing back. If one of the two is set to "No name" while the question is open, the other one is held back too, until the question is answered or the first one is shown again.
+A question that stands beside a device with a name, such as two phones called `iphone`, holds nothing back. If the one that was there first is set to "No name" while the question is open, the newer one is held back too, until the question is answered or the first one is shown again. If both turned up at the same time, this holds for either. Setting only the newer one to "No name" leaves the older one as it is.
 
 A device that changes its hardware address and its name together can't be recognised.
 

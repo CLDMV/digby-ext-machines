@@ -84,7 +84,8 @@ describe("which rows are answered", () => {
 	});
 
 	it("row 29: aliases come and go with the name", () => {
-		const machines = edit(named(), "c-1", (machine) => (machine.aliases = ["files", "quack.example.net"]));
+		const aliased = edit(named(), "c-1", (machine) => (machine.aliases = ["files", "quack.example.net"]));
+		const { machines } = round([device()], aliased);
 		expect(rows(machines, "c-1", [device()]).map((row) => row.name)).toEqual(["files", "nas", "quack.example.net"]);
 		expect(rows(hide(machines, "c-1"), "c-1", [device()])).toEqual([]);
 		const waiting = edit(machines, "c-1", (machine) => machine.same.open.push({ driver: "unifi", id: "x", mac: mac(9), because: "hidden" }));
