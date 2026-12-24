@@ -416,6 +416,9 @@ describe("device names: who gets which", () => {
 		const first = round([laptop, one, two]);
 		const result = round([laptop, one, two], answerNo(first.machines, "c-1", "o-1"));
 		expect(asked(result)).toEqual([["link", "o-2", "c-1"]]);
+		// the same when the other one only turns up after the "no"
+		const before = answerNo(round([laptop, one]).machines, "c-1", "o-1");
+		expect(asked(round([laptop, one, two], before))).toEqual([["link", "o-2", "c-1"]]);
 	});
 
 	it("row 39: a cut name with a number and a given name like a number both stay", () => {
